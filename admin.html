@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin • QuestionBank</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .heading-font { font-family: 'Space Grotesk', sans-serif; }
+        
+        .modal {
+            animation: fadeInModal 0.2s ease-out forwards;
+        }
+        @keyframes fadeInModal {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        
+        table tbody tr {
+            transition: background-color 0.1s ease;
+        }
+        table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <!-- Top Nav -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <a href="index.html" class="flex items-center gap-3">
+                    <div class="w-9 h-9 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center text-white font-bold text-xl">Q</div>
+                    <span class="heading-font text-xl font-bold">QuestionBank Admin</span>
+                </a>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <a href="index.html" class="px-4 py-2 text-sm text-slate-600 hover:text-slate-900 flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i> Back to Site
+                </a>
+                <div class="text-xs px-3 py-1 bg-amber-100 text-amber-700 rounded-full font-medium">Admin Mode</div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-6 py-8">
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="heading-font text-4xl font-bold">Question Management</h1>
+                <p class="text-slate-600 mt-1">Add, edit, delete, or import questions from CSV</p>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button onclick="openAddModal()" class="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-medium transition-all">
+                    <i class="fas fa-plus"></i> Add Question
+                </button>
+                
+                <label class="flex items-center gap-2 px-6 py-3 border border-slate-300 hover:bg-white cursor-pointer rounded-2xl font-medium transition-all">
+                    <i class="fas fa-upload"></i> Import CSV
+                    <input type="file" id="csv-input" accept=".csv" class="hidden" onchange="handleCSVImport(event)">
+                </label>
+                
+                <button onclick="exportQuestions()" class="flex items-center gap-2 px-6 py-3 border border-slate-300 hover:bg-white rounded-2xl font-medium transition-all">
+                    <i class="fas fa-download"></i> Export CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white border border-slate-200 rounded-3xl p-5">
+                <div class="text-slate-500 text-sm">Total Questions</div>
+                <div id="stat-total" class="text-4xl font-bold mt-2">0</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-3xl p-5">
+                <div class="text-slate-500 text-sm">Categories</div>
+                <div id="stat-categories" class="text-4xl font-bold mt-2">0</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-3xl p-5">
+                <div class="text-slate-500 text-sm">Easy</div>
+                <div id="stat-easy" class="text-4xl font-bold mt-2 text-emerald-600">0</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-3xl p-5">
+                <div class="text-slate-500 text-sm">Hard</div>
+                <div id="stat-hard" class="text-4xl font-bold mt-2 text-red-600">0</div>
+            </div>
+        </div>
+
+        <!-- Questions Table -->
+        <div class="bg-white border border-slate-200 rounded-3xl overflow-hidden">
+            <div class="p-6 border-b border-slate-200 flex items-center justify-between">
+                <div class="font-semibold text-lg">All Questions</div>
+                <div class="flex items-center gap-2 text-sm">
+                    <input type="text" id="admin-search" placeholder="Search questions..." 
+                           oninput="filterAdminTable()"
+                           class="border border-slate-300 rounded-xl px-4 py-2 text-sm w-72 focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full" id="questions-table">
+                    <thead class="bg-slate-50 text-left text-xs uppercase tracking-widest text-slate-500">
+                        <tr>
+                            <th class="px-6 py-4 font-medium">ID</th>
+                            <th class="px-6 py-4 font-medium">Question</th>
+                            <th class="px-6 py-4 font-medium">Category</th>
+                            <th class="px-6 py-4 font-medium">Difficulty</th>
+                            <th class="px-6 py-4 font-medium">Answer</th>
+                            <th class="px-6 py-4 font-medium text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="questions-tbody" class="divide-y divide-slate-100">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div id="admin-empty" class="hidden p-20 text-center">
+                <div class="text-6xl mb-4">📭</div>
+                <div class="text-xl font-semibold mb-2">No questions yet</div>
+                <p class="text-slate-500 mb-6">Add questions manually or import from CSV</p>
+                <button onclick="openAddModal()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-medium">Add First Question</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Modal -->
+    <div id="question-modal" class="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center hidden">
+        <div class="modal bg-white rounded-3xl w-full max-w-2xl mx-4 shadow-2xl overflow-hidden">
+            <div class="p-8">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 id="modal-title" class="heading-font text-2xl font-bold">Add New Question</h2>
+                    <button onclick="closeQuestionModal()" class="text-slate-400 hover:text-slate-600 text-3xl leading-none">&times;</button>
+                </div>
+                
+                <form id="question-form" class="space-y-6" onsubmit="saveQuestion(event)">
+                    <input type="hidden" id="edit-id">
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Question Text</label>
+                        <textarea id="form-question" rows="3" required 
+                                  class="w-full border border-slate-300 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500"
+                                  placeholder="What is the capital of France?"></textarea>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Category</label>
+                            <input type="text" id="form-category" required
+                                   class="w-full border border-slate-300 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500"
+                                   placeholder="Geography" list="category-list">
+                            <datalist id="category-list">
+                                <!-- populated dynamically -->
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Difficulty</label>
+                            <select id="form-difficulty" required class="w-full border border-slate-300 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500">
+                                <option value="Easy">Easy</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="Hard">Hard</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Options (one per line, 4 recommended)</label>
+                        <textarea id="form-options" rows="5" required
+                                  class="w-full border border-slate-300 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500 font-mono text-sm"
+                                  placeholder="Paris&#10;London&#10;Berlin&#10;Madrid"></textarea>
+                        <p class="text-xs text-slate-500 mt-1">Enter each option on a new line</p>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Correct Answer</label>
+                        <input type="text" id="form-answer" required
+                               class="w-full border border-slate-300 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500"
+                               placeholder="Paris">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Explanation (optional)</label>
+                        <textarea id="form-explanation" rows="2"
+                                  class="w-full border border-slate-300 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500"
+                                  placeholder="Paris has been France's capital since 987 AD."></textarea>
+                    </div>
+                    
+                    <div class="flex gap-4 pt-4">
+                        <button type="button" onclick="closeQuestionModal()" 
+                                class="flex-1 py-3 border border-slate-300 rounded-2xl font-medium">Cancel</button>
+                        <button type="submit" 
+                                class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-medium">Save Question</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-8 right-8 bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 translate-y-20 opacity-0 transition-all z-[200]">
+        <i id="toast-icon" class="fas fa-check-circle text-emerald-400"></i>
+        <span id="toast-message">Success!</span>
+    </div>
+
+    <script>
+        // =====================================================
+        // CONFIGURATION - Replace with your Supabase credentials
+        // =====================================================
+      const SUPABASE_URL = https://emxzxbgcgakrvddjmzhx.supabase.co;
+        const SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVteHp4YmdjZ2FrcnZkZGptemh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1ODc0OTksImV4cCI6MjA5MTE2MzQ5OX0.J9ubuGjNSQuSejE8DTjXGLD19rGFoYnmKe6N8fvs9t8;
+        
+        let supabase;
+        try {
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        } catch(e) {
+            console.warn('Supabase not configured. Using local state.');
+        }
+
+        // Local state for demo or when offline
+        let questions = [];
+        let filteredQuestions = [];
+
+        // =====================================================
+        // INIT
+        // =====================================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadQuestions();
+            updateStats();
+            renderTable();
+        });
+
+        // =====================================================
+        // DATA
+        // =====================================================
+        async function loadQuestions() {
+            try {
+                if (supabase && SUPABASE_URL !== 'YOUR_SUPABASE_URL') {
+                    const { data, error } = await supabase
+                        .from('questions')
+                        .select('*')
+                        .order('id', { ascending: true });
+                    
+                    if (error) throw error;
+                    questions = data || [];
+                } else {
+                    // Demo data
+                    questions = [
+                        {
+                            id: 1,
+                            question_text: "What is the capital city of France?",
+                            options: ["London", "Paris", "Berlin", "Madrid"],
+                            correct_answer: "Paris",
+                            category: "Geography",
+                            difficulty: "Easy",
+                            explanation: "Paris has been the capital of France since 987 AD."
+                        },
+                        {
+                            id: 2,
+                            question_text: "Which programming language is known for its use in web browsers?",
+                            options: ["Python", "Java", "JavaScript", "C++"],
+                            correct_answer: "JavaScript",
+                            category: "Programming",
+                            difficulty: "Easy",
+                            explanation: "JavaScript is the primary language for client-side web development."
+                        }
+                    ];
+                }
+                
+                filteredQuestions = [...questions];
+            } catch (err) {
+                console.error('Error loading:', err);
+                questions = [];
+                filteredQuestions = [];
+            }
+        }
+
+        async function saveQuestionToDB(q) {
+            if (supabase && SUPABASE_URL !== 'YOUR_SUPABASE_URL') {
+                if (q.id) {
+                    // Update
+                    const { error } = await supabase
+                        .from('questions')
+                        .update({
+                            question_text: q.question_text,
+                            options: q.options,
+                            correct_answer: q.correct_answer,
+                            category: q.category,
+                            difficulty: q.difficulty,
+                            explanation: q.explanation
+                        })
+                        .eq('id', q.id);
+                    
+                    if (error) throw error;
+                } else {
+                    // Insert
+                    const { data, error } = await supabase
+                        .from('questions')
+                        .insert([{
+                            question_text: q.question_text,
+                            options: q.options,
+                            correct_answer: q.correct_answer,
+                            category: q.category,
+                            difficulty: q.difficulty,
+                            explanation: q.explanation
+                        }])
+                        .select();
+                    
+                    if (error) throw error;
+                    return data[0]; // return new record with id
+                }
+            }
+            return q;
+        }
+
+        async function deleteQuestionFromDB(id) {
+            if (supabase && SUPABASE_URL !== 'YOUR_SUPABASE_URL') {
+                const { error } = await supabase
+                    .from('questions')
+                    .delete()
+                    .eq('id', id);
+                
+                if (error) throw error;
+            }
+        }
+
+        // =====================================================
+        // RENDER TABLE
+        // =====================================================
+        function renderTable() {
+            const tbody = document.getElementById('questions-tbody');
+            const empty = document.getElementById('admin-empty');
+            
+            if (filteredQuestions.length === 0) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            
+            empty.classList.add('hidden');
+            
+            tbody.innerHTML = filteredQuestions.map(q => `
+                <tr>
+                    <td class="px-6 py-4 font-mono text-sm text-slate-500">${q.id}</td>
+                    <td class="px-6 py-4">
+                        <div class="font-medium line-clamp-2 pr-4">${q.question_text}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-3 py-1 text-xs bg-slate-100 text-slate-700 rounded-full">${q.category || '—'}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-3 py-1 text-xs rounded-full ${getDiffClass(q.difficulty)}">${q.difficulty || 'Medium'}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-emerald-700 font-medium truncate max-w-[200px]">${q.correct_answer}</td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="flex justify-end gap-2">
+                            <button onclick="openEditModal(${q.id})" class="px-3 py-1.5 text-xs border border-slate-300 hover:bg-slate-100 rounded-xl flex items-center gap-1">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button onclick="confirmDelete(${q.id})" class="px-3 py-1.5 text-xs border border-red-200 text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-1">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function getDiffClass(d) {
+            const diff = (d || 'Medium').toLowerCase();
+            if (diff === 'easy') return 'bg-emerald-100 text-emerald-700';
+            if (diff === 'hard') return 'bg-red-100 text-red-700';
+            return 'bg-amber-100 text-amber-700';
+        }
+
+        function filterAdminTable() {
+            const term = document.getElementById('admin-search').value.toLowerCase();
+            filteredQuestions = questions.filter(q => 
+                q.question_text.toLowerCase().includes(term) ||
+                (q.category && q.category.toLowerCase().includes(term)) ||
+                (q.correct_answer && q.correct_answer.toLowerCase().includes(term))
+            );
+            renderTable();
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').textContent = questions.length;
+            
+            const cats = new Set(questions.map(q => q.category).filter(Boolean));
+            document.getElementById('stat-categories').textContent = cats.size;
+            
+            const easy = questions.filter(q => q.difficulty === 'Easy').length;
+            const hard = questions.filter(q => q.difficulty === 'Hard').length;
+            
+            document.getElementById('stat-easy').textContent = easy;
+            document.getElementById('stat-hard').textContent = hard;
+            
+            // Update category datalist
+            const dl = document.getElementById('category-list');
+            dl.innerHTML = [...cats].map(c => `<option value="${c}">`).join('');
+        }
+
+        // =====================================================
+        // CRUD MODALS
+        // =====================================================
+        function openAddModal() {
+            document.getElementById('modal-title').textContent = 'Add New Question';
+            document.getElementById('edit-id').value = '';
+            document.getElementById('form-question').value = '';
+            document.getElementById('form-category').value = '';
+            document.getElementById('form-difficulty').value = 'Medium';
+            document.getElementById('form-options').value = '';
+            document.getElementById('form-answer').value = '';
+            document.getElementById('form-explanation').value = '';
+            
+            document.getElementById('question-modal').classList.remove('hidden');
+        }
+
+        function openEditModal(id) {
+            const q = questions.find(q => q.id === id);
+            if (!q) return;
+            
+            document.getElementById('modal-title').textContent = 'Edit Question';
+            document.getElementById('edit-id').value = q.id;
+            document.getElementById('form-question').value = q.question_text || '';
+            document.getElementById('form-category').value = q.category || '';
+            document.getElementById('form-difficulty').value = q.difficulty || 'Medium';
+            document.getElementById('form-options').value = (q.options || []).join('\n');
+            document.getElementById('form-answer').value = q.correct_answer || '';
+            document.getElementById('form-explanation').value = q.explanation || '';
+            
+            document.getElementById('question-modal').classList.remove('hidden');
+        }
+
+        function closeQuestionModal() {
+            document.getElementById('question-modal').classList.add('hidden');
+        }
+
+        async function saveQuestion(event) {
+            event.preventDefault();
+            
+            const id = document.getElementById('edit-id').value;
+            const question_text = document.getElementById('form-question').value.trim();
+            const category = document.getElementById('form-category').value.trim();
+            const difficulty = document.getElementById('form-difficulty').value;
+            const optionsText = document.getElementById('form-options').value.trim();
+            const correct_answer = document.getElementById('form-answer').value.trim();
+            const explanation = document.getElementById('form-explanation').value.trim();
+            
+            if (!question_text || !correct_answer || !optionsText) {
+                showToast('Please fill in question, options and answer', 'error');
+                return;
+            }
+            
+            const options = optionsText.split('\n').map(o => o.trim()).filter(o => o);
+            
+            const qData = {
+                id: id ? parseInt(id) : null,
+                question_text,
+                options,
+                correct_answer,
+                category: category || 'General',
+                difficulty,
+                explanation: explanation || null
+            };
+            
+            try {
+                const saved = await saveQuestionToDB(qData);
+                
+                if (id) {
+                    // Update local
+                    const idx = questions.findIndex(q => q.id === parseInt(id));
+                    if (idx !== -1) questions[idx] = { ...questions[idx], ...qData };
+                } else {
+                    // Add new
+                    const newId = saved?.id || (Math.max(0, ...questions.map(q => q.id)) + 1);
+                    questions.push({ ...qData, id: newId });
+                }
+                
+                filteredQuestions = [...questions];
+                renderTable();
+                updateStats();
+                closeQuestionModal();
+                
+                showToast(id ? 'Question updated!' : 'Question added!');
+            } catch (err) {
+                console.error(err);
+                // Demo mode fallback
+                if (!id) {
+                    const newId = Math.max(0, ...questions.map(q => q.id)) + 1;
+                    questions.push({ ...qData, id: newId });
+                } else {
+                    const idx = questions.findIndex(q => q.id === parseInt(id));
+                    if (idx !== -1) questions[idx] = { ...questions[idx], ...qData };
+                }
+                filteredQuestions = [...questions];
+                renderTable();
+                updateStats();
+                closeQuestionModal();
+                showToast(id ? 'Question updated (demo)!' : 'Question added (demo)!');
+            }
+        }
+
+        function confirmDelete(id) {
+            if (!confirm('Delete this question permanently?')) return;
+            
+            deleteQuestion(id);
+        }
+
+        async function deleteQuestion(id) {
+            try {
+                await deleteQuestionFromDB(id);
+            } catch(e) {
+                console.warn('Delete error (demo mode ok)');
+            }
+            
+            questions = questions.filter(q => q.id !== id);
+            filteredQuestions = filteredQuestions.filter(q => q.id !== id);
+            renderTable();
+            updateStats();
+            showToast('Question deleted');
+        }
+
+        // =====================================================
+        // CSV IMPORT / EXPORT
+        // =====================================================
+        function handleCSVImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const csvText = e.target.result;
+                    const rows = parseCSV(csvText);
+                    
+                    if (rows.length < 2) {
+                        showToast('CSV appears empty or invalid', 'error');
+                        return;
+                    }
+                    
+                    // Skip header
+                    const imported = [];
+                    let maxId = Math.max(0, ...questions.map(q => q.id));
+                    
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r[1]) continue; // no question text
+                        
+                        let options = [];
+                        try {
+                            options = JSON.parse(r[2] || '[]');
+                        } catch {
+                            // Try comma-separated fallback
+                            options = (r[2] || '').split(',').map(s => s.trim()).filter(Boolean);
+                        }
+                        
+                        const q = {
+                            id: r[0] ? parseInt(r[0]) : ++maxId,
+                            question_text: r[1],
+                            options,
+                            correct_answer: r[3],
+                            category: r[4] || 'General',
+                            difficulty: r[5] || 'Medium',
+                            explanation: r[6] || null
+                        };
+                        
+                        imported.push(q);
+                    }
+                    
+                    // Merge: upsert by id
+                    const existingIds = new Set(questions.map(q => q.id));
+                    for (const imp of imported) {
+                        const idx = questions.findIndex(q => q.id === imp.id);
+                        if (idx !== -1) {
+                            questions[idx] = imp;
+                        } else {
+                            questions.push(imp);
+                        }
+                    }
+                    
+                    filteredQuestions = [...questions];
+                    renderTable();
+                    updateStats();
+                    
+                    showToast(`Imported ${imported.length} questions from CSV`);
+                } catch (err) {
+                    console.error(err);
+                    showToast('Failed to parse CSV. Check format.', 'error');
+                }
+                
+                // Reset input
+                event.target.value = '';
+            };
+            
+            reader.readAsText(file);
+        }
+
+        function parseCSV(text) {
+            const rows = [];
+            let row = [];
+            let cell = '';
+            let inQuotes = false;
+            
+            for (let i = 0; i < text.length; i++) {
+                const ch = text[i];
+                
+                if (ch === '"') {
+                    if (inQuotes && text[i+1] === '"') {
+                        cell += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === ',' && !inQuotes) {
+                    row.push(cell);
+                    cell = '';
+                } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+                    if (cell || row.length) {
+                        row.push(cell);
+                        rows.push(row);
+                        row = [];
+                        cell = '';
+                    }
+                } else {
+                    cell += ch;
+                }
+            }
+            if (cell || row.length) {
+                row.push(cell);
+                rows.push(row);
+            }
+            
+            return rows;
+        }
+
+        function exportQuestions() {
+            if (questions.length === 0) {
+                showToast('No questions to export', 'error');
+                return;
+            }
+            
+            const headers = ['id', 'question_text', 'options', 'correct_answer', 'category', 'difficulty', 'explanation'];
+            const lines = [headers.join(',')];
+            
+            questions.forEach(q => {
+                const row = [
+                    q.id,
+                    `"${(q.question_text || '').replace(/"/g, '""')}"`,
+                    `"${JSON.stringify(q.options || []).replace(/"/g, '""')}"`,
+                    `"${(q.correct_answer || '').replace(/"/g, '""')}"`,
+                    `"${(q.category || '').replace(/"/g, '""')}"`,
+                    `"${(q.difficulty || 'Medium').replace(/"/g, '""')}"`,
+                    `"${(q.explanation || '').replace(/"/g, '""')}"`
+                ];
+                lines.push(row.join(','));
+            });
+            
+            const csv = lines.join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `questions_export_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showToast(`Exported ${questions.length} questions`);
+        }
+
+        // =====================================================
+        // TOAST
+        // =====================================================
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const msg = document.getElementById('toast-message');
+            
+            msg.textContent = message;
+            
+            if (type === 'error') {
+                icon.className = 'fas fa-exclamation-circle text-red-400';
+                toast.classList.remove('bg-slate-900');
+                toast.classList.add('bg-red-600');
+            } else {
+                icon.className = 'fas fa-check-circle text-emerald-400';
+                toast.classList.remove('bg-red-600');
+                toast.classList.add('bg-slate-900');
+            }
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

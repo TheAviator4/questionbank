@@ -1,0 +1,11 @@
+id,question_text,options,correct_answer,category,difficulty,explanation
+1,"What is the capital city of France?","[""London"",""Paris"",""Berlin"",""Madrid""]",Paris,Geography,Easy,"Paris has been the capital of France since 987 AD."
+2,"Which programming language is known for its use in web browsers?","[""Python"",""Java"",""JavaScript"",""C++""]",JavaScript,Programming,Easy,"JavaScript is the primary language for client-side web development."
+3,"What does HTML stand for?","[""Hyper Text Markup Language"",""High Tech Modern Language"",""Hyper Transfer Markup Language"",""Home Tool Markup Language""]",Hyper Text Markup Language,Programming,Easy,"HTML is the standard markup language for creating web pages."
+4,"Which planet is known as the Red Planet?","[""Venus"",""Mars"",""Jupiter"",""Saturn""]",Mars,Science,Easy,"Mars appears red due to iron oxide (rust) on its surface."
+5,"In which year did World War II end?","[""1943"",""1944"",""1945"",""1946""]",1945,History,Medium,"WWII ended in Europe on May 8, 1945 and in Asia on September 2, 1945."
+6,"What is the largest ocean on Earth?","[""Atlantic Ocean"",""Indian Ocean"",""Pacific Ocean"",""Arctic Ocean""]",Pacific Ocean,Geography,Medium,"The Pacific Ocean covers about 63 million square miles."
+7,"Which element has the chemical symbol 'O'?","[""Osmium"",""Oxygen"",""Gold"",""Silver""]",Oxygen,Science,Easy,"Oxygen is the 8th element on the periodic table."
+8,"Who wrote the novel '1984'?","[""Aldous Huxley"",""George Orwell"",""Ray Bradbury"",""Ernest Hemingway""]",George Orwell,History,Medium,"George Orwell wrote 1984 in 1949."
+9,"What does CSS stand for?","[""Computer Style Sheets"",""Cascading Style Sheets"",""Creative Style Sheets"",""Colorful Style Sheets""]",Cascading Style Sheets,Programming,Easy,"CSS is used to style HTML elements."
+10,"Which country has the largest population?","[""India"",""China"",""United States"",""Indonesia""]",China,Geography,Hard,"As of 2024, China has approximately 1.4 billion people."
